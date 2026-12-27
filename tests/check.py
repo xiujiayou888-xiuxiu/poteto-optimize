@@ -32,12 +32,27 @@ def main():
     codes = re.findall(r"^\| ([AXG]\d{2}) \|", index, re.M)
     require(len(codes) == len(set(codes)), "Duplicate reference code")
     require("X01" in codes, "Missing example reference")
+    posts = re.findall(r"https://x[.]com/poteto/status/(\d+)", index)
+    require(len(posts) == len(set(posts)), "Duplicate original post")
+    examples = read(REF / "regression.md")
+    for page, code, count in (("intent", "X44", 2), ("intent", "X47", 1),
+                              ("correctness", "X45", 1), ("codebase", "X46", 1)):
+        sections = read(REF / f"{page}.md").split("\n### ")[1:]
+        require(sum(code in section for section in sections) >= count,
+                f"{page}: incomplete methods for {code}")
+        require(examples.count(f"{page} {code}") >= count,
+                f"{page}: missing behavioral examples for {code}")
+        row = next((line for line in index.splitlines() if line.startswith(f"| {code} |")), "")
+        match = re.search(r"https://x[.]com/poteto/status/(\d+)", row)
+        require(match and f"https://www.teapawt.org/poteto/status/{match[1]})" in row,
+                f"{code}: missing original or inconsistent mirror")
     for path in REF.glob("*.md"):
         used = set(re.findall(r"[AXG]\d{2}", read(path)))
         missing = used - set(codes)
         require(not missing, f"{path.name}: missing {missing}")
 
     for path in ROOT.rglob("*.md"):
+        require(read(path).count("```") % 2 == 0, f"Unbalanced Markdown fence: {path.name}")
         for href in re.findall(r"\]\(([^)]+)\)", read(path)):
             url = urlsplit(href)
             if url.scheme:
